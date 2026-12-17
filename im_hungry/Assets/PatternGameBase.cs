@@ -64,12 +64,14 @@ public abstract class PatternGameBase : MonoBehaviour
     public int PatternsCompleted { get; private set; }
     public GameObject CurrentPattern => chosenpat;
 
-    protected virtual void Awake()
+    // OnEnable rather than Awake: a scene can hold a disabled pattern script next to the active
+    // one (Endless keeps the Scripts prefab's PatternScript switched off), and Awake runs for both.
+    protected virtual void OnEnable()
     {
         Current = this;
     }
 
-    protected virtual void OnDestroy()
+    protected virtual void OnDisable()
     {
         if (Current == this) Current = null;
     }
