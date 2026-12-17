@@ -75,3 +75,12 @@ im_hungry/[Aa]ssets/[Ss]treamingAssets/aa/*
 shadercompiler-UnityShaderCompiler.exe0.log
 im_hungry/Assembly-CSharp.csproj
 im_hungry/im_hungry.sln
+
+# Build outputs and signing material: never commit these (the repo is public)
+*.apk
+*.aab
+*.keystore
+*.jks
+im_hungry/.vs/
+im_hungry/.vscode/
+im_hungry/[Oo]bj/

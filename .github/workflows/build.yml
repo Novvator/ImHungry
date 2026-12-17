@@ -1,24 +1,36 @@
 name: Build and publish
 
-# Builds the game in the cloud on every push, so it can be played without opening Unity.
-# - WebGL build is published to GitHub Pages (play in a browser).
-# - Android APK (manual runs with the android box ticked) is attached to the workflow run as a downloadable artifact.
-# Needs repository secrets UNITY_LICENSE, UNITY_EMAIL and UNITY_PASSWORD (see BUILDING.md).
+# Builds the game in the cloud, so it can be played and released without opening Unity.
+# - WebGL: every push. Pushed to the webgl-build branch, which GitHub Pages serves
+#   (https://novvator.github.io/ImHungry/).
+# - Android: manual runs ("Run workflow" in the Actions tab) or a pushed tag like v1.0.0.
+#     apk  = test build to install on a phone
+#     aab  = Google Play upload (signed with the upload key from the secrets below)
+# Secrets (see BUILDING.md and RELEASE.md):
+#   UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD             Unity activation (required)
+#   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASS,
+#   ANDROID_KEYALIAS_NAME, ANDROID_KEYALIAS_PASS            upload key (required for Play)
+#   PLAY_SERVICE_ACCOUNT_JSON                               optional: upload the .aab to Play
 
 on:
   push:
-    branches: [claude_start, start_new]
+    branches: [claude_start, start_new, 'claude/**']
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       android:
-        description: Also build the Android APK
-        type: boolean
-        default: false
+        description: Android build
+        type: choice
+        options: [none, apk, aab]
+        default: none
+      play_track:
+        description: If an .aab is built and PLAY_SERVICE_ACCOUNT_JSON is set, upload it to this Play track
+        type: choice
+        options: [none, internal, alpha, beta, production]
+        default: none
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -26,13 +38,14 @@ concurrency:
 
 env:
   PROJECT_PATH: im_hungry
+  # Play requires a new versionCode for every upload; the run number always grows.
+  VERSION_CODE: ${{ github.run_number }}
 
 jobs:
   webgl:
     name: WebGL
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -53,13 +66,9 @@ jobs:
           projectPath: ${{ env.PROJECT_PATH }}
           targetPlatform: WebGL
           buildName: ImHungry
+          versioning: None
 
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: build/WebGL/ImHungry
-
-      # Also keep the latest build on the webgl-build branch, so it can be fetched with git
-      # (or served by Pages from a branch) without downloading workflow artifacts.
+      # GitHub Pages serves the webgl-build branch, so publishing = pushing the build there.
       - name: Push build to webgl-build branch
         run: |
           cp -r build/WebGL/ImHungry "$RUNNER_TEMP/site"
@@ -72,22 +81,14 @@ jobs:
           git commit -q -m "WebGL build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" webgl-build
 
-  deploy-pages:
-    name: Publish to GitHub Pages
-    needs: webgl
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
-
   android:
-    name: Android APK
-    # Only on a manual run with "Also build the Android APK" ticked, so normal builds stay fast.
-    if: github.event_name == 'workflow_dispatch' && inputs.android
+    name: Android ${{ (github.ref_type == 'tag' || inputs.android == 'aab') && 'AAB' || 'APK' }}
+    if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && inputs.android != 'none')
     runs-on: ubuntu-latest
+    env:
+      AAB: ${{ github.ref_type == 'tag' || inputs.android == 'aab' }}
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+      HAS_PLAY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
     steps:
       # The Android build image is large; make room on the runner first.
       - uses: jlumbroso/free-disk-space@v1.3.1
@@ -105,6 +106,10 @@ jobs:
           key: Library-Android-${{ hashFiles('im_hungry/Assets/**', 'im_hungry/Packages/**', 'im_hungry/ProjectSettings/**') }}
           restore-keys: Library-Android-
 
+      - name: Check signing setup
+        if: env.AAB == 'true' && env.HAS_KEYSTORE != 'true'
+        run: echo "::warning::ANDROID_KEYSTORE_BASE64 is not set, so this .aab is signed with a debug key and Google Play will reject it. See RELEASE.md."
+
       - uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -114,9 +119,30 @@ jobs:
           projectPath: ${{ env.PROJECT_PATH }}
           targetPlatform: Android
           buildName: ImHungry
+          versioning: None
+          androidVersionCode: ${{ env.VERSION_CODE }}
+          androidExportType: ${{ env.AAB == 'true' && 'androidAppBundle' || 'androidPackage' }}
+          androidTargetSdkVersion: AndroidApiLevel35
+          androidKeystoreName: upload.keystore
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ImHungry-apk
-          path: build/Android/*.apk
-          retention-days: 14
+          name: ImHungry-android-${{ env.VERSION_CODE }}
+          path: |
+            build/Android/*.apk
+            build/Android/*.aab
+          retention-days: 30
+
+      - name: Upload to Google Play
+        if: env.AAB == 'true' && env.HAS_PLAY == 'true' && env.HAS_KEYSTORE == 'true' && inputs.play_track != '' && inputs.play_track != 'none'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.Novvator.im_hungry
+          releaseFiles: build/Android/ImHungry.aab
+          track: ${{ inputs.play_track }}
+          status: ${{ inputs.play_track == 'production' && 'draft' || 'completed' }}
