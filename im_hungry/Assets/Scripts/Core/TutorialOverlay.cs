@@ -37,8 +37,9 @@ public class TutorialOverlay : MonoBehaviour
 
         Image back = UiKit.CreateImage("HintBackground", safe, new Color(0, 0, 0, 0.6f), true);
         back.raycastTarget = false;
-        UiKit.Place(back.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 330), new Vector2(980, 300));
-        hint = UiKit.CreateText("Hint", back.transform, "", 58, Color.white, TextAnchor.MiddleCenter, true);
+        // Between the food (upper third) and the pattern (lower half)
+        UiKit.Place(back.rectTransform, new Vector2(0.5f, 0.595f), Vector2.zero, new Vector2(1000, 250));
+        hint = UiKit.CreateText("Hint", back.transform, "", 50, Color.white, TextAnchor.MiddleCenter, true);
         UiKit.Stretch(hint.rectTransform);
         hint.rectTransform.offsetMin = new Vector2(30, 10);
         hint.rectTransform.offsetMax = new Vector2(-30, -10);
