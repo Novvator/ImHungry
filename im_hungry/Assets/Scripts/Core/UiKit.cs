@@ -13,11 +13,13 @@ public static class UiKit
     static Font cachedFont;
     static Sprite roundedSprite;
 
-    // Uses the font of the first legacy Text in the scene, so built UI matches the game's look
+    // The game's HUD font (Resources/Fonts), else the first legacy Text font in the scene
     public static Font GameFont
     {
         get
         {
+            if (cachedFont != null) return cachedFont;
+            cachedFont = Resources.Load<Font>("Fonts/CHERI___");
             if (cachedFont != null) return cachedFont;
             foreach (Text t in Object.FindObjectsOfType<Text>(true))
             {
