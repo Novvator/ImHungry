@@ -76,6 +76,7 @@ public class GameBootstrap : MonoBehaviour
         // Gear: main menu, and the pause screen of a stage
         bool showGear = !SettingsPanel.IsOpen && (scene == MainMenu || (game != null && game.IsPaused));
         if (gearButton.activeSelf != showGear) gearButton.SetActive(showGear);
+        if (showGear) PlaceGear(game != null);
 
         // Keep the screen on while a stage is being played
         int sleep = game != null && !game.IsFinished ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
@@ -83,6 +84,18 @@ public class GameBootstrap : MonoBehaviour
 
         // Android back button (Escape on keyboards)
         if (Input.GetKeyDown(KeyCode.Escape)) OnBack(scene, game);
+    }
+
+    // Top-right corner on the main menu; on the pause screen the HUD timer is there, so the
+    // gear sits under the resume button instead
+    void PlaceGear(bool pauseScreen)
+    {
+        RectTransform rt = (RectTransform)gearButton.transform;
+        Vector2 anchor = pauseScreen ? new Vector2(0.5f, 0.2f) : new Vector2(1, 1);
+        if (rt.anchorMin == anchor) return;
+        rt.anchorMin = rt.anchorMax = anchor;
+        rt.pivot = pauseScreen ? new Vector2(0.5f, 0.5f) : new Vector2(1, 1);
+        rt.anchoredPosition = pauseScreen ? Vector2.zero : new Vector2(-30, -30);
     }
 
     void OnBack(string scene, PatternGameBase game)
