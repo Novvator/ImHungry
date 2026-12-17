@@ -42,6 +42,29 @@ public class GameBootstrap : MonoBehaviour
         UiKit.EnsureEventSystem();
         SettingsPanel.Close();
         TutorialOverlay.AttachIfNeeded(PatternGameBase.Current);
+        FitBackgrounds();
+    }
+
+    // Backgrounds were made for a 9:20 phone. On wider screens (16:9 phones, tablets) the camera
+    // shows more to the sides, so grow full-height background sprites until they cover the view.
+    static void FitBackgrounds()
+    {
+        Camera cam = Camera.main;
+        if (cam == null || !cam.orthographic) return;
+        float viewHeight = cam.orthographicSize * 2f;
+        float viewWidth = viewHeight * cam.aspect;
+
+        foreach (SpriteRenderer sr in FindObjectsOfType<SpriteRenderer>())
+        {
+            if (sr.sprite == null || sr.transform.childCount > 0) continue;
+            Bounds b = sr.bounds;
+            bool fullHeight = b.size.y >= viewHeight * 0.9f;
+            bool centred = Mathf.Abs(b.center.x - cam.transform.position.x) < viewWidth * 0.1f;
+            if (!fullHeight || !centred || b.size.x >= viewWidth) continue;
+
+            float grow = viewWidth / b.size.x * 1.02f;
+            sr.transform.localScale *= grow;
+        }
     }
 
     void BuildGearButton()
