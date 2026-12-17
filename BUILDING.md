@@ -1,16 +1,18 @@
 # Playing a build without opening Unity
 
-Every push to `claude_start` (or `start_new`) builds the game on GitHub Actions
+Every push to `claude_start`, `start_new` or a `claude/...` branch builds the game on GitHub Actions
 (`.github/workflows/build.yml`). You can also start it by hand from the
 **Actions** tab: pick **Build and publish**, then **Run workflow**.
 
 - **Browser (WebGL):** published to https://novvator.github.io/ImHungry/
   Works on desktop (the mouse acts as your finger) and in a phone browser
   (real touch, including two-finger stages).
-- **Android:** only built when you start the run by hand and tick **Also
-  build the Android APK** (otherwise only the browser version is built). Open the finished run in the Actions tab and download the
-  `ImHungry-apk` artifact. Unzip it and install the `.apk` on your phone
-  (allow "install unknown apps" for your browser or file manager).
+- **Android:** only built when you start the run by hand and set **Android
+  build** to `apk` (to install on a phone) or `aab` (for Google Play), or when
+  a `v*` tag is pushed. Open the finished run in the Actions tab and download
+  the `ImHungry-android-<number>` artifact. To install the `.apk`, unzip it and
+  allow "install unknown apps" for your browser or file manager. Releasing to
+  Play is described in `RELEASE.md`.
 
 The first build takes 20-40 minutes because Unity imports every asset from
 scratch. Later builds reuse the cached `Library` folder, so a push usually
@@ -36,15 +38,12 @@ account. A free Personal license is fine.
    - `UNITY_PASSWORD`: its password (if you sign in to Unity with Google or
      Apple, set a password at id.unity.com first)
 
-### 2. Turn on GitHub Pages
+### 2. GitHub Pages
 
-1. Repo **Settings > Pages > Build and deployment > Source**: choose
-   **GitHub Actions**.
-2. Repo **Settings > Environments > github-pages > Deployment branches**: add
-   `claude_start` (and `start_new` if you build from it too; by default only
-   `master` may publish).
-
-After that, re-run the workflow (or push) and the link above goes live.
+Pages serves the `webgl-build` branch (Settings > Pages > Source: Deploy from a
+branch, `webgl-build`, `/ (root)`). Each build force-pushes the newest WebGL
+player there, together with `privacy.html` (the privacy policy linked from the
+game's settings and the Play listing).
 
 ## Mouse support
 
@@ -56,7 +55,8 @@ screen.
 
 ## Browser page
 
-The WebGL build uses the `Portrait` template in `Assets/WebGLTemplates/`. The
-game's UI uses constant pixel sizes designed for a ~1080x2400 phone, so the
-page shows a phone-shaped (9:20) canvas that fits the window and renders it
-at 2400 pixels tall. That keeps the layout identical on desktops and phones.
+The WebGL build uses the `Portrait` template in `Assets/WebGLTemplates/`. It
+shows a phone-shaped (9:20) canvas that fits the window and renders it at 2400
+pixels tall. To check other screen shapes add `?aspect=9:16` (older phones) or
+`?aspect=3:4` (tablets) to the URL. All canvases use "Scale With Screen Size"
+(Expand), so the layout fits any shape.
