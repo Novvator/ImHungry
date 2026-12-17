@@ -123,7 +123,8 @@ jobs:
           androidVersionCode: ${{ env.VERSION_CODE }}
           androidExportType: ${{ env.AAB == 'true' && 'androidAppBundle' || 'androidPackage' }}
           androidTargetSdkVersion: AndroidApiLevel35
-          androidKeystoreName: upload.keystore
+          # Without the keystore secrets, leave signing off so Unity uses its debug key (fine for test APKs)
+          androidKeystoreName: ${{ env.HAS_KEYSTORE == 'true' && 'upload.keystore' || '' }}
           androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
           androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
