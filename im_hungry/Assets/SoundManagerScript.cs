@@ -1,71 +1,67 @@
-﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+// Plays the game's sound effects by name. Scenes may carry this component with an AudioSource;
+// if none is present (or it was not started yet) a persistent source is created on first use.
+// Muting is global through GameSettings (AudioListener.volume).
 public class SoundManagerScript : MonoBehaviour
 {
+    // Effect name -> Resources clip names (one is picked at random for variety)
+    static readonly Dictionary<string, string[]> clipNames = new Dictionary<string, string[]>
+    {
+        { "eating1", new[] { "eating1", "eating2", "eating3" } },
+        { "okpattern", new[] { "okpattern" } },
+        { "end", new[] { "end" } },
+        { "fail", new[] { "fail3" } },
+        { "win", new[] { "win" } },
+        { "ending", new[] { "ending" } },
+        { "ending2", new[] { "ending2" } },
+        { "cloud", new[] { "cloud" } },
+    };
 
-    public static AudioClip eatSound;
-    public static AudioClip completeSound;
-    public static AudioClip endSound;
-    public static AudioClip winSound;
-    public static AudioClip failSound;
-    public static AudioClip endingSound;
-    public static AudioClip endingSound2;
-    public static AudioClip cloudSound;
-
+    static readonly Dictionary<string, AudioClip[]> clips = new Dictionary<string, AudioClip[]>();
     static AudioSource audioSrc;
-    // Start is called before the first frame update
-    void Start()
-    {
-        eatSound = Resources.Load<AudioClip>("eating1");
-        completeSound = Resources.Load<AudioClip>("okpattern");
-        endSound = Resources.Load<AudioClip>("end");
-        failSound = Resources.Load<AudioClip>("fail3");
-        winSound = Resources.Load<AudioClip>("win");
-        endingSound = Resources.Load<AudioClip>("ending");
-        endingSound2 = Resources.Load<AudioClip>("ending2");
-        cloudSound = Resources.Load<AudioClip>("cloud");
-        audioSrc = GetComponent<AudioSource>();
 
+    void Awake()
+    {
+        AudioSource own = GetComponent<AudioSource>();
+        if (own != null) audioSrc = own;
     }
 
-    // Update is called once per frame
-    void Update()
+    public static void PlaySound(string name)
     {
+        AudioClip clip = GetClip(name);
+        if (clip == null) return;
 
-
-        
+        AudioSource source = GetSource();
+        if (source != null) source.PlayOneShot(clip);
     }
 
-    public static void PlaySound (string clip)
+    static AudioClip GetClip(string name)
     {
-        switch(clip)
+        if (!clips.TryGetValue(name, out AudioClip[] loaded))
         {
-            case "eating1":
-                audioSrc.PlayOneShot(eatSound);
-                break;
-            case "okpattern":
-                audioSrc.PlayOneShot(completeSound);
-                break;
-            case "end":
-                audioSrc.PlayOneShot(endSound);
-                break;
-            case "fail":
-                audioSrc.PlayOneShot(failSound);
-                break;
-            case "win":
-                audioSrc.PlayOneShot(winSound);
-                break;
-            case "ending":
-                audioSrc.PlayOneShot(endingSound);
-                break;   
-            case "ending2":
-                audioSrc.PlayOneShot(endingSound2);
-                break;
-            case "cloud":
-                audioSrc.PlayOneShot(cloudSound);
-                break;
+            if (!clipNames.TryGetValue(name, out string[] names))
+            {
+                Debug.LogWarning("SoundManagerScript: unknown sound " + name);
+                return null;
+            }
+            loaded = new AudioClip[names.Length];
+            for (int i = 0; i < names.Length; i++) loaded[i] = Resources.Load<AudioClip>(names[i]);
+            clips[name] = loaded;
         }
+
+        if (loaded.Length == 0) return null;
+        return loaded[Random.Range(0, loaded.Length)];
+    }
+
+    static AudioSource GetSource()
+    {
+        if (audioSrc != null) return audioSrc;
+        GameObject go = new GameObject("SoundManager");
+        DontDestroyOnLoad(go);
+        audioSrc = go.AddComponent<AudioSource>();
+        audioSrc.playOnAwake = false;
+        return audioSrc;
     }
 }

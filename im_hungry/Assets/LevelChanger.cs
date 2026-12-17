@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -14,8 +14,14 @@ public class LevelChanger : MonoBehaviour
         Application.targetFrameRate = 60;
     }
 
+    bool loading;
+
     public void LoadLevel(string level)
     {
+        // Ignore double taps / back presses while a transition is already running
+        if (loading) return;
+        loading = true;
+
         Time.timeScale = 1f; // Resume normal time scale
         string currentScene = SceneManager.GetActiveScene().name;
 

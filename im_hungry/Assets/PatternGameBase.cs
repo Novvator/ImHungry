@@ -53,6 +53,33 @@ public abstract class PatternGameBase : MonoBehaviour
     [SerializeField] private GameObject UnlockMessagePopup;
     private MessagePopupScript PopupScript;
 
+    // The stage being played, if any (used by GameBootstrap for the back button and settings)
+    public static PatternGameBase Current { get; private set; }
+
+    public bool IsPaused => isPaused;
+    // True once the timer has run out and the end screen is showing
+    public bool IsFinished => completedlvl;
+    public bool HasStarted => startTimer;
+    public bool PlayerIsTracing => IsTracing;
+    public int PatternsCompleted { get; private set; }
+    public GameObject CurrentPattern => chosenpat;
+
+    protected virtual void Awake()
+    {
+        Current = this;
+    }
+
+    protected virtual void OnDestroy()
+    {
+        if (Current == this) Current = null;
+    }
+
+    // Pause when the player leaves the app (call, home button) so the timer does not run out
+    void OnApplicationPause(bool paused)
+    {
+        if (paused && isInitialized && startTimer && !completedlvl && !isPaused) Pause();
+    }
+
     // Reads touches and calls HandlePatternInteraction / FailAttempt
     protected abstract void HandleInput();
 
@@ -175,6 +202,7 @@ public abstract class PatternGameBase : MonoBehaviour
 
     public void Pause()
     {
+        if (completedlvl || pauseMenuUI == null) return;
         pauseMenuUI.SetActive(true);
         Time.timeScale = 0f; // Pause the game
         isPaused = true;
@@ -182,7 +210,7 @@ public abstract class PatternGameBase : MonoBehaviour
 
     public void Resume()
     {
-        pauseMenuUI.SetActive(false);
+        if (pauseMenuUI != null) pauseMenuUI.SetActive(false);
         Time.timeScale = 1f; // Resume normal time scale
         isPaused = false;
     }
@@ -221,6 +249,7 @@ public abstract class PatternGameBase : MonoBehaviour
     protected void AdvanceFood(int stage)
     {
         if (chosenfoodscript == null || chosenfoodscript.currentStage >= stage) return;
+        Haptics.Light();
 
         if (stage == 2) chosenfoodscript.OnStage2();
         else if (stage == 3) chosenfoodscript.OnStage3();
@@ -231,6 +260,8 @@ public abstract class PatternGameBase : MonoBehaviour
     {
         //play sound
         SoundManagerScript.PlaySound("okpattern");
+        Haptics.Medium();
+        PatternsCompleted++;
 
         //reset checkpoints of the finished pattern so it is ready next time it comes up
         ResetPatternState();
@@ -266,6 +297,7 @@ public abstract class PatternGameBase : MonoBehaviour
         if (!redFlashIsOnCooldown)
         {
             SoundManagerScript.PlaySound("fail");
+            Haptics.Heavy();
             StartCoroutine(PlayRedFlash());
             StartCoroutine(StartRedFlashCooldown());
         }
