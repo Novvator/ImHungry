@@ -51,7 +51,10 @@ public class TutorialOverlay : MonoBehaviour
             SpriteRenderer sr = ring.GetComponent<SpriteRenderer>();
             sr.sprite = ringSprite;
             sr.color = UiKit.Accent;
-            sr.sortingOrder = 500;
+            // Draw above everything in the world, whatever sorting layer the patterns use
+            SortingLayer[] layers = SortingLayer.layers;
+            if (layers.Length > 0) sr.sortingLayerID = layers[layers.Length - 1].id;
+            sr.sortingOrder = 32000;
             rings.Add(ring.transform);
         }
     }
@@ -108,8 +111,7 @@ public class TutorialOverlay : MonoBehaviour
         float pulse = 0.9f + 0.25f * Mathf.Sin(Time.unscaledTime * 6f);
         for (int i = 0; i < rings.Count; i++)
         {
-            Transform start = dual ? pattern.transform.Find("fdcc_" + (i + 1))
-                                   : (pattern.transform.childCount > 0 ? pattern.transform.GetChild(0) : null);
+            Transform start = FindStart(pattern.transform, dual ? "fdcc_" + (i + 1) : "fdcc");
             bool show = start != null;
             rings[i].gameObject.SetActive(show);
             if (!show) continue;
@@ -118,6 +120,15 @@ public class TutorialOverlay : MonoBehaviour
             rings[i].position = p;
             rings[i].localScale = Vector3.one * pulse;
         }
+    }
+
+    // The start circle: "<fdcc>/start", else the fdcc object, else the first child (single-finger layout)
+    static Transform FindStart(Transform pattern, string fdcc)
+    {
+        Transform t = pattern.Find(fdcc + "/start");
+        if (t == null) t = pattern.Find(fdcc);
+        if (t == null && fdcc == "fdcc" && pattern.childCount > 0) t = pattern.GetChild(0);
+        return t;
     }
 
     void SetRingsActive(bool active)
